@@ -1044,7 +1044,7 @@ function travaGestor(c){if(![...$('#apGestor').options].some(o=>o.value===c.mat)
 function aplicaPerfil(){try{ajustaGestorRH()}catch(e){}
   const ok=abas();[['navNova','nova'],['navMinhas','minhas'],['navAprov','aprov'],['navSaude','saude'],['navEscala','escala'],['navAgenda','agenda'],['navDisc','disc'],['navPremio','premio'],['navRh','rh']].forEach(([id,v])=>$('#'+id).hidden=!ok.includes(v));
   isRH=perfil()==='RH';
-  $('#secLogins').hidden=!(local||bootstrap()||(donoApp&&(!sess||sess.proprietario)));
+  $('#secLogins').hidden=!(local||bootstrap()||(donoApp&&(!sess||sess.proprietario))||(STANDALONE&&sess?.papel==='RH'));
   $('#usr').hidden=!sess;if(sess){$('#usrNome').textContent=sess.nome;$('#usrPapel').textContent=sess.papel==='RH'?(sess.proprietario?'RH · proprietário':'RH'):sess.papel==='Saude'?'Saúde':sess.papel==='Seguranca'?'Segurança do Trabalho':sess.papel.toLowerCase()}
   const c=sess,travado=!local&&!!c&&c.papel!=='RH';
   if(travado)travaSolic(c);
@@ -2304,7 +2304,7 @@ function syncCadForm(){const m=$('#cadPessoa').value,c=BMAP.get(m),pp=PAPEL.get(
 $('#cadPessoa').addEventListener('change',syncCadForm);$('#cadPapel').addEventListener('change',syncCadForm);
 $('#cadSalvar').addEventListener('click',async()=>{
   const err=$('#cadErr');err.textContent='';const c=BMAP.get($('#cadPessoa').value);if(!c){err.textContent='Escolha a pessoa na lista da SRA.';return}
-  const lid=editId||c.mat,ex=LOGINS[lid];if(!ex&&Object.values(LOGINS).some(x=>normN(x.nome)===normN(c.nome))){err.textContent='Já existe um login com esse nome.';return}
+  const lid=editId||c.mat,ex=LOGINS[lid];if(ex?.proprietario&&!donoApp){err.textContent='O login da proprietária só ela altera.';return}if(!ex&&Object.values(LOGINS).some(x=>normN(x.nome)===normN(c.nome))){err.textContent='Já existe um login com esse nome.';return}
   const usuConf=Object.values(LOGINS).some(x=>x.id!==lid&&usuarioDe(x)===doisNomes(c.nome));
   const papel=$('#cadPapel').value,doc={nome:ex?.nome||c.nome,mat:c.mat,funcao:c.funcao,papel,criadoEm:ex?.criadoEm||Date.now(),resetEm:ex?.resetEm||0};if(ex?.proprietario){doc.proprietario=true;doc.papel='RH'}if(ex?.usuario)doc.usuario=ex.usuario;else if(usuConf&&!ex)doc.usuario=c.nome;if(papel==='Gestor')doc.equipe=$('#cadEq').value;
   if($('#cadMulti').checked)doc.multiConta=true;if(ex?.gesPadroes)doc.gesPadroes=ex.gesPadroes;
@@ -2318,7 +2318,7 @@ function renderCad(){
   if(!$('#cadLista'))return;const ordem={RH:0,Gestor:1,Supervisor:2,Saude:3,Seguranca:4};
   const l=Object.values(LOGINS).sort((a,b)=>(ordem[a.papel]-ordem[b.papel])||a.nome.localeCompare(b.nome));
   $('#cadLista').innerHTML=l.length?l.map(c=>{const va=vincAtivo(c);return`<div class="cadi"><div><b>${esc(c.nome)}</b><span class="s"> · usuário <b>${esc(usuarioDe(c))}</b> · ${esc(c.papel)}${c.equipe?' · equipe '+esc(c.equipe):''}${c.letras?.length?' · letra '+esc(c.letras.join(', ')):''}${c.funcoes?.length?' · funções: '+esc(c.funcoes.map(f=>f.toLowerCase()).join(', ')):''}${c.gestores?.length?' · equipe toda de '+esc(c.gestores.map(capName).join(', ')):''}${c.gesPadroes?.length?' · '+esc(c.gesPadroes.map(R=>`equipe de ${capName(R.g)} com função de ${R.p.map(x=>x.toLowerCase()).join('/')}`).join('; ')):''}${c.cel?' · cel '+esc(fmtCel(c.cel)):''}${c.proprietario?' · proprietário':''}${c.multiConta?' · várias contas':''}${c.letras?.length?' · letra '+esc(c.letras.join(', ')):''} · Mat. ${esc(c.mat)} ${SENHA_ATIVA?' · '+(c.multiConta?(vincsDe(c).length?vincsDe(c).length+' conta(s) com senha definida':'aguardando primeiro acesso'):va?'senha definida em '+fmtTs(va[1].em):c.resetEm?'senha resetada em '+fmtTs(c.resetEm)+', aguardando novo acesso':'aguardando primeiro acesso'):''}</span></div>
-    <div class="btns" style="display:flex;gap:6px;flex-wrap:wrap"><button class="mini" data-lged="${esc(c.id||c.mat)}">Editar</button>${SENHA_ATIVA?`<button class="mini" data-lgreset="${esc(c.id||c.mat)}">Resetar senha</button>`:''}${c.proprietario?'':`<button class="mini no" data-lgrm="${esc(c.id||c.mat)}">Remover login</button>`}</div></div>`}).join(''):'<p class="quem">Nenhum login criado ainda.</p>';
+    <div class="btns" style="display:flex;gap:6px;flex-wrap:wrap">${c.proprietario&&!donoApp?'':`<button class="mini" data-lged="${esc(c.id||c.mat)}">Editar</button>`}${SENHA_ATIVA?`<button class="mini" data-lgreset="${esc(c.id||c.mat)}">Resetar senha</button>`:''}${c.proprietario?'':`<button class="mini no" data-lgrm="${esc(c.id||c.mat)}">Remover login</button>`}</div></div>`}).join(''):'<p class="quem">Nenhum login criado ainda.</p>';
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lged]');if(!b)return;const L=LOGINS[b.dataset.lged];if(!L)return;
   if(![...$('#cadPessoa').options].some(o=>o.value===L.mat))return;$('#cadPessoa').value=L.mat;$('#cadPapel').value=L.papel;editId=L.id||L.mat;syncCadForm();$('#cadSalvar').textContent='Salvar alterações: '+L.nome;$('#cadPessoa').scrollIntoView({block:'center'})});

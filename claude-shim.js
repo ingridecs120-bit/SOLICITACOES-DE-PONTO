@@ -152,16 +152,16 @@
     carregar();setInterval(carregar,60000);
     sb.channel('acessos').on('postgres_changes',{event:'*',schema:'public',table:'acessos'},()=>{carregar().then(()=>{if(document.getElementById('gAdm'))abrir()})}).subscribe();
     const nomeL=id=>{const x=(L||[]).find(l=>l.id===id);return x?`${x.data.nome} · ${x.data.papel}${x.id.endsWith('-rh')?' (uso diário)':''}`:id};
-    const opts=sel=>'<option value="">Escolha o perfil no app…</option>'+(L||[]).slice().sort((a,b)=>a.data.nome.localeCompare(b.data.nome)).map(l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(nomeL(l.id))}</option>`).join('');
+    const opts=sel=>'<option value="">Escolha o perfil no app…</option>'+(L||[]).filter(l=>dono||!l.data.proprietario||l.id===sel).slice().sort((a,b)=>a.data.nome.localeCompare(b.data.nome)).map(l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(nomeL(l.id))}</option>`).join('');
     function abrir(){
       document.getElementById('gAdm')?.remove();
       const pend=lista.filter(x=>x.status==='pendente'),apr=lista.filter(x=>x.status==='aprovado'),rec=lista.filter(x=>x.status==='recusado');
       const d=document.createElement('div');d.id='gAdm';
       d.innerHTML=`<div class="pn" role="dialog" aria-label="Acessos ao app"><button class="x" data-a="fechar" aria-label="Fechar">×</button><h2>Acessos ao app</h2>
-        <p style="margin:0;color:#5b667a;font-size:14px">Confira se o e-mail é mesmo da pessoa do usuário pedido e aprove. Cada usuário do app só pode ter uma conta.${dono?'':' Acessos de RH só a proprietária aprova.'}</p>
+        <p style="margin:0;color:#5b667a;font-size:14px">Confira se o e-mail é mesmo da pessoa do usuário pedido e aprove. Cada usuário do app só pode ter uma conta. A conta da proprietária só ela altera.</p>
         ${`<h3>Pedidos aguardando (${pend.length})</h3>${pend.length?pend.map(x=>`<div class="it"><div><b>${esc(x.nome||'(sem nome)')}</b><br><small>${esc(x.email)} · usuário pedido: <b>${esc(x.usuario||'—')}</b> · pediu em ${new Date(x.criado_em).toLocaleString('pt-BR')}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><select data-sel="${esc(x.email)}">${opts(x.login_pedido||'')}</select><button class="ok" data-a="aprovar" data-e="${esc(x.email)}">Aprovar</button><button class="no" data-a="recusar" data-e="${esc(x.email)}">Recusar</button></div></div>`).join(''):'<p style="font-size:14px;color:#5b667a">Nenhum pedido aguardando.</p>'}`}
-        <h3>Com acesso (${apr.length})</h3>${apr.map(x=>`<div class="it"><div><b>${esc(x.nome||x.email)}</b><br><small>${esc(x.email)} · perfil: ${esc(x.login?nomeL(x.login):'sem vínculo')}${x.trocar?' · senha resetada':''}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><select data-sel="${esc(x.email)}">${opts(x.login)}</select><button data-a="vincular" data-e="${esc(x.email)}">Salvar perfil</button><button data-a="reset" data-e="${esc(x.email)}">Resetar senha</button>${dono&&x.email!==DONO?`<button class="no" data-a="remover" data-e="${esc(x.email)}">Remover</button>`:''}</div></div>`).join('')}
-        ${rec.length?`<h3>Recusados (${rec.length})</h3>${rec.map(x=>`<div class="it"><div><b>${esc(x.nome||x.email)}</b><br><small>${esc(x.email)}${x.usuario?' · usuário pedido: '+esc(x.usuario):''}</small></div><div style="display:flex;gap:6px"><button data-a="reabrir" data-e="${esc(x.email)}">Voltar para aguardando</button>${dono?`<button class="no" data-a="remover" data-e="${esc(x.email)}">Remover</button>`:''}</div></div>`).join('')}`:''}
+        <h3>Com acesso (${apr.length})</h3>${apr.map(x=>`<div class="it"><div><b>${esc(x.nome||x.email)}</b><br><small>${esc(x.email)} · perfil: ${esc(x.login?nomeL(x.login):'sem vínculo')}${x.trocar?' · senha resetada':''}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap"><select data-sel="${esc(x.email)}">${opts(x.login)}</select>${x.email===DONO&&!dono?'<small>conta da proprietária</small>':`<button data-a="vincular" data-e="${esc(x.email)}">Salvar perfil</button><button data-a="reset" data-e="${esc(x.email)}">Resetar senha</button>`}${x.email!==DONO?`<button class="no" data-a="remover" data-e="${esc(x.email)}">Remover</button>`:''}</div></div>`).join('')}
+        ${rec.length?`<h3>Recusados (${rec.length})</h3>${rec.map(x=>`<div class="it"><div><b>${esc(x.nome||x.email)}</b><br><small>${esc(x.email)}${x.usuario?' · usuário pedido: '+esc(x.usuario):''}</small></div><div style="display:flex;gap:6px"><button data-a="reabrir" data-e="${esc(x.email)}">Voltar para aguardando</button>${x.email!==DONO?`<button class="no" data-a="remover" data-e="${esc(x.email)}">Remover</button>`:''}</div></div>`).join('')}`:''}
       </div>`;
       document.body.appendChild(d);
       d.onclick=async e=>{if(e.target===d){d.remove();return}const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,em=b.dataset.e;
@@ -175,7 +175,7 @@
         else if(a==='reabrir')r=await sb.from('acessos').update({status:'pendente'}).eq('email',em);
         else if(a==='reset')r=await sb.rpc('resetar_senha',{alvo:em});
         else if(a==='remover')r=await sb.rpc('remover_acesso',{alvo:em});
-        if(r?.error){toastG(/outra conta/.test(r.error.message)?'Este usuário do app já está ligado a outra conta.':/proprietária/.test(r.error.message)?'Acessos de RH só a proprietária aprova.':'Não foi possível: '+r.error.message);b.disabled=false;return}
+        if(r?.error){toastG(/outra conta/.test(r.error.message)?'Este usuário do app já está ligado a outra conta.':/proprietária/.test(r.error.message)?'A conta da proprietária só ela altera.':'Não foi possível: '+r.error.message);b.disabled=false;return}
         toastG(a==='reset'?'Senha resetada para semep@2027':'Feito');await carregar();abrir()};
     }
     btn.onclick=()=>carregar().then(abrir);
