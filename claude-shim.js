@@ -69,14 +69,15 @@
         if(modo==='criar'){
           const usu=gate.querySelector('#gUsu').value.trim().replace(/\s+/g,' ').toUpperCase();
           if(senha!==gate.querySelector('#gSenha2').value){err.textContent='As duas senhas não são iguais.';return}
-          const ck=await sb.rpc('checar_usuario',{u:usu});
-          if(ck.error){err.textContent='Não foi possível conferir o usuário: '+ck.error.message;return}
+          const dona=email===String(cfg.EMAIL_PROPRIETARIA||'').toLowerCase();
+          const ck=dona?{data:'ok'}:await sb.rpc('checar_usuario',{u:usu});
+          if(ck.error){err.textContent=/checar_usuario|schema cache/i.test(ck.error.message)?'O banco de dados ainda não foi criado no Supabase. Rode os arquivos .sql no SQL Editor (veja o passo a passo).':'Não foi possível conferir o usuário: '+ck.error.message;return}
           if(ck.data==='nao_existe'){err.textContent='Usuário não encontrado. Use o primeiro e o segundo nome (ex.: LUCAS HEITOR). Se não souber, pergunte ao RH.';return}
           if(ck.data==='em_uso'){err.textContent='Este usuário já tem uma conta. Se for você, use a aba Entrar; se não for, fale com o RH.';return}
           const{data,error}=await sb.auth.signUp({email,password:senha,options:{data:{usuario:usu}}});
           if(error){err.textContent=/registered|exists/i.test(error.message)?'Este e-mail já tem acesso. Use a aba Entrar.':/password/i.test(error.message)?'Senha fraca. Use pelo menos 6 caracteres.':'Não foi possível criar: '+error.message;return}
           if(!data.session){err.textContent='O Supabase está pedindo confirmação de e-mail. No painel do Supabase, desligue "Confirm email" (veja o passo a passo).';return}
-          const pr=await sb.rpc('pedir_acesso',{u:usu});
+          const pr=dona?{data:'ok'}:await sb.rpc('pedir_acesso',{u:usu});
           if(pr.data==='em_uso'){err.textContent='Este usuário acabou de ser pedido por outra conta. Fale com o RH.';return}
           await verificar();
         }else{
