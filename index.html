@@ -359,13 +359,13 @@ textarea{min-height:84px;resize:vertical}
         <div class="seg" role="radiogroup" aria-label="Diferença salarial">
           <label><input type="radio" name="subDif" value="Sim" required> Sim, terá diferença salarial</label>
           <label><input type="radio" name="subDif" value="Não"> Não</label>
-        </div></div>
+        </div><p class="quem" id="subDifMsg" aria-live="polite" style="margin:6px 0 0"></p></div>
         <div class="full"><span class="req" style="display:block;font-weight:600;margin-bottom:6px">Terá adicional de periculosidade?</span>
         <div class="seg" role="radiogroup" aria-label="Adicional de periculosidade">
           <label><input type="radio" name="subPeric" value="Sim" required> Sim, passa a receber</label>
           <label><input type="radio" name="subPeric" value="Não"> Não</label>
           <label><input type="radio" name="subPeric" value="Já recebe"> Já recebe</label>
-        </div></div>
+        </div><p class="quem" id="subPericMsg" aria-live="polite" style="margin:6px 0 0"></p></div>
         <div class="full"><span class="req" style="display:block;font-weight:600;margin-bottom:6px">Vai ter troca de turno?</span>
         <div class="seg" role="radiogroup" aria-label="Troca de turno na substituição">
           <label><input type="radio" name="subTroca" value="Não" checked> Não, continua no turno dele</label>
@@ -856,6 +856,15 @@ tr.cal td{padding-top:0;border-bottom:2px solid var(--line)}
   <div class="aps" id="tbR"></div>
   <div class="vazio" id="vzR" hidden>Nada por aqui com esses filtros.</div>
 
+  <div class="base" id="secFun">
+    <h2>Salário e periculosidade por função</h2>
+    <p>Usado na <b>Substituição</b>: o app compara a função de quem substitui com a função que vai assumir e já marca se terá diferença salarial e periculosidade, mostrando o motivo. Os salários ficam visíveis só para o RH; quem solicita vê apenas o resultado (Sim ou Não).</p>
+    <div class="acts" style="margin-top:0"><button type="button" class="btn sec" id="funModelo">Baixar planilha das funções</button>
+    <label class="upbtn"><input type="file" id="funFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">Enviar planilha preenchida (.xlsx)</label>
+    <button type="button" class="btn" id="funSalvar">Salvar tabela</button><span class="erro" id="funErr"></span></div>
+    <p id="funInfo" class="quem"></p>
+    <div id="funTab" style="max-height:520px;overflow:auto"></div>
+  </div>
   <div class="base cad" id="secLogins" hidden>
     <h2>Logins de acesso</h2>
     <p id="semSenhaAviso" style="color:var(--accInk);font-weight:600" hidden>A senha está desativada no momento: o login é feito só com o nome completo. As senhas já criadas ficam guardadas para quando ela for reativada.</p>
@@ -1033,7 +1042,7 @@ const usuarioDe=L=>L.proprietario?normN(L.nome):L.usuario?normN(L.usuario):doisN
 const normN=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 const bootstrap=()=>loginsOk&&podeEditar&&!Object.keys(LOGINS).length;
 function perfil(){if(local||bootstrap())return'RH';if(!LOGIN_ATIVO)return podeEditar?'RH':'Livre';if(!loginsOk)return'carregando';if(trocaPend)return'senha';if(!sess)return'login';return sess.papel}
-function abas(){const pf=perfil();return pf==='login'?['login']:pf==='senha'?['senha']:pf==='RH'?['nova','minhas','aprov','agenda','disc','premio','escala','rh']:pf==='Saude'?['agenda','disc','escala']:pf==='Seguranca'?['disc','escala']:pf==='Livre'?['nova','minhas','aprov','agenda','disc','premio','escala']:pf==='Gestor'?['nova','minhas','aprov','agenda','disc','premio','escala']:pf==='Supervisor'?['nova','minhas','agenda','disc','premio','escala']:[]}
+function abas(){const pf=perfil();return pf==='login'?['login']:pf==='senha'?['senha']:pf==='RH'?['nova','minhas','aprov','agenda','disc','premio','escala','rh']:pf==='Saude'?['nova','minhas','agenda','disc','escala']:pf==='Seguranca'?['disc','escala']:pf==='Livre'?['nova','minhas','aprov','agenda','disc','premio','escala']:pf==='Gestor'?['nova','minhas','aprov','agenda','disc','premio','escala']:pf==='Supervisor'?['nova','minhas','agenda','disc','premio','escala']:[]}
 function travaSolic(c){if(![...$('#solic').options].some(o=>o.value===c.mat)){const o=document.createElement('option');o.value=c.mat;o.textContent=c.nome;$('#solic').appendChild(o)}$('#solic').value=c.mat}
 /* pedidos gravados com base antiga: gestor em nome completo e matrícula com zero à esquerda */
 function normDoc(x){if(x.mat!=null)x.mat=String(x.mat).replace(/\D/g,'').replace(/^0+(?=\d)/,'');if(x.gestor){const g=normN(x.gestor);if(g.includes(' ')){x.gestorNome=x.gestorNome||g;x.gestor=g.split(' ')[0]}}return x}
@@ -1041,7 +1050,7 @@ function ajustaGestorRH(){const rh=perfil()==='RH',sg=$('#apGestor');if(!sg)retu
   const o0=sg.options[0];if(rh&&o0&&o0.value!=='*'){o0.value='*';o0.textContent='Todos os gestores (só visualizar)'}if(!rh&&o0&&o0.value==='*'){o0.value='';o0.textContent='Selecione seu nome…'}
   if(rh&&!sg.value){sg.value='*';try{renderAprov()}catch(e){}}}
 function travaGestor(c){if(![...$('#apGestor').options].some(o=>o.value===c.mat)){const o=document.createElement('option');o.value=c.mat;o.textContent=c.nome;$('#apGestor').appendChild(o)}$('#apGestor').value=c.mat}
-function aplicaPerfil(){try{ajustaGestorRH()}catch(e){}
+function aplicaPerfil(){try{ajustaGestorRH()}catch(e){}{const sd=perfil()==='Saude';$$('.tipo').forEach(b=>b.hidden=sd&&b.dataset.t!=='abono');if(sd&&tipo!=='abono')setTimeout(()=>setTipo('abono'),0)}if((sess?.papel==='RH'||(!STANDALONE&&podeEditar))&&!carregaFun.feito){carregaFun.feito=1;setTimeout(carregaFun,800)}
   const ok=abas();[['navNova','nova'],['navMinhas','minhas'],['navAprov','aprov'],['navSaude','saude'],['navEscala','escala'],['navAgenda','agenda'],['navDisc','disc'],['navPremio','premio'],['navRh','rh']].forEach(([id,v])=>$('#'+id).hidden=!ok.includes(v));
   isRH=perfil()==='RH';
   $('#secLogins').hidden=!(local||bootstrap()||(donoApp&&(!sess||sess.proprietario))||(STANDALONE&&sess?.papel==='RH'));
@@ -1193,7 +1202,7 @@ function movLista(M,y,m,multi){
   if(!ds.length)return'';
   return`<div class="movt">Já registrado neste mês${multi?' para os colaboradores escolhidos':' para este colaborador'}:</div><ul>${ds.map(d=>`<li><b>${fmtD(d).slice(0,5)}</b> ${M[d].map(x=>`<span class="mkl">${x.c}</span> ${esc(x.txt)}`).join(' · ')}</li>`).join('')}</ul>`;
 }
-function renderSel(){
+function renderSel(){if(tipo==='sub'){clearTimeout(subAuto.t);subAuto.t=setTimeout(subAuto,350)}
   const nt=$('#novoTurno').value;
   $('#pess').innerHTML=sel.length?sel.map((c,i)=>{const alerta=c.sit&&c.sit!=='ATIVO',igual=tipo==='troca'&&nt&&nt===c.turno;
     return `<div class="pc${alerta||igual?' alerta':''}"><div><b>${esc(c.nome)}</b>${alerta?`<span class="sit">${esc(c.sit)}</span>`:''}${igual?'<span class="sit">novo turno = atual</span>':''}</div>
@@ -1221,6 +1230,7 @@ function syncTemp(){const tmp=/tempor/i.test($('#f').tipoAlt?.value||'');if(!tmp
 function subSync(){const f=$('#f');if(!f.subQuem)return;const c=f.subQuem.value?achar(f.subQuem.value):null;
   $('#subCard').innerHTML=c?`<div class="pc"><div><b>${esc(c.nome)}</b></div><span></span><div class="f"><span>Mat. <strong>${esc(c.mat)}</strong></span><span>${esc(c.funcao)}</span><span>Gestor <strong>${esc(c.gestor||'—')}</strong></span><span>Turno <strong>${esc(c.turno||'—')}</strong>${c.trocaAtiva?` <em style="font-style:normal;color:var(--acc)">(troca aprovada: era ${esc(c.trocaAtiva.de||'—')}${c.trocaAtiva.fim?`, volta em ${fmtD(somaDias(c.trocaAtiva.fim,1))}`:', definitiva'})</em>`:''}</span></div></div>`:(sp(f.subQuem.value)?'<span class="erro">Colaborador não encontrado na SRA.</span>':'');
   if(c&&(!f.subFuncao.value||f.subFuncao.dataset.auto===f.subFuncao.value)){f.subFuncao.value=c.funcao;f.subFuncao.dataset.auto=c.funcao}
+  clearTimeout(subAuto.t);subAuto.t=setTimeout(subAuto,350);
   const tr=f.subTroca?.value==='Sim';$('#subTrBox').hidden=!tr;f.subNovoTurno.required=tr;
   $('#subFolgas').innerHTML=folgasT.length?`<b>${folgasT.map(fmtD).join(', ')}</b>`:'<span style="color:var(--warn)">nenhum dia marcado (obrigatório)</span>';
   if(tr){if(!f.subNovoTurno.value&&c?.turno&&[...f.subNovoTurno.options].some(o=>o.value===c.turno)){f.subNovoTurno.value=c.turno;const t=LIST.turnos.find(o=>o.t===c.turno);f.subNovoHorario.value=c.horario&&[...f.subNovoHorario.options].some(o=>o.value===sp(c.horario))?sp(c.horario):(t?sp(t.h):'')}
@@ -1355,7 +1365,7 @@ $('#enviar').addEventListener('click',async()=>{
   try{
     for(const c of sel)for(const[pi,par]of pares.entries()){
       const dd={...d};
-      const doc={...dd,mat:c.mat,nome:c.nome,funcao:c.funcao,secao:c.secao,gestor:c.gestor,turnoAtual:c.turno,horarioAtual:c.horario,jornadaAtual:c.jornada,solicitante:{mat:supSel().mat,nome:supSel().nome,funcao:supSel().funcao,papel:papelDe(supSel().mat)},assinadoEm:Date.now(),...(tipo==='troca'?{folgasAntes:[...folgasT]}:{}),criadoPor:me||'local',criadoEm:Date.now(),lote};
+      const doc={...dd,mat:c.mat,nome:c.nome,funcao:c.funcao,secao:c.secao,gestor:c.gestor,turnoAtual:c.turno,horarioAtual:c.horario,jornadaAtual:c.jornada,solicitante:{mat:supSel().mat,nome:supSel().nome,funcao:supSel().funcao,papel:papelDe(supSel().mat)},assinadoEm:Date.now(),...(tipo==='troca'?{folgasAntes:[...folgasT]}:{}),criadoPor:me||'local',criadoEm:Date.now(),lote,...(perfil()==='Saude'?{direto:true}:{})};
       const id=lote+'-'+c.mat+(pi?'-'+pi:'');
       let tr=null;
       if(tipo==='sub'&&d.subTroca==='Sim'){doc.trocaId=id+'-tr';
@@ -1367,12 +1377,12 @@ $('#enviar').addEventListener('click',async()=>{
       ok++;enviados.push({id,...doc});
     }
     render();const n=sel.length*pares.length;try{avisoRHHtml(enviados)}catch(x){}sel=[];renderSel();
-    f.reset();ftDias=[];heHor={};teHor={};abHor={};ftHor={};compTrab=[];compFol=[];ctHor={};cfHor={};subLst=[];sbHor={};ftSync();folgasT=[];abDias=[];heDias=[];teDias=[];anexos=[];renderAnx();syncComp();['dataTrab','dataFolga','dataIni','dataFim','subIni','subFim'].forEach(n=>f[n].value='');f.subFuncao.dataset.auto='';$('#subCard').innerHTML='';cModo=null;montarListas();setTipo(tipo);syncTemp();syncParcial();syncJornada();
+    f.reset();ftDias=[];heHor={};teHor={};abHor={};ftHor={};compTrab=[];compFol=[];ctHor={};cfHor={};subLst=[];sbHor={};ftSync();folgasT=[];abDias=[];heDias=[];teDias=[];anexos=[];renderAnx();syncComp();['dataTrab','dataFolga','dataIni','dataFim','subIni','subFim'].forEach(n=>f[n].value='');f.subFuncao.dataset.auto='';subAuto.k='';$('#subDifMsg').textContent='';$('#subPericMsg').textContent='';$('#subCard').innerHTML='';cModo=null;montarListas();setTipo(tipo);syncTemp();syncParcial();syncJornada();
     $('#assinOk').checked=false;syncAssin();toast(`${TIPOS[tipo]}: ${n} ${n>1?'solicitações enviadas':'solicitação enviada'} ao RH${tipo==='sub'&&$('#f').subTroca?.value==='Sim'?' (com a troca de turno junto)':''}`);$('#busca').focus();
   }catch(err){$('#err').textContent=(ok?`${ok} enviada(s); as demais falharam. `:'')+(err?.code==='invalid_argument'?'Você não tem permissão para enviar. Peça ao RH acesso de Colaborador (Contributor).':err?.code==='quota_exceeded'?'O armazenamento está cheio. Avise o RH.':'Não foi possível enviar agora. Tente de novo.');sel=sel.slice(ok);renderSel()}
   b.disabled=false;
 });
-$('#limpar').addEventListener('click',()=>{$('#f').reset();ftDias=[];heHor={};teHor={};abHor={};ftHor={};compTrab=[];compFol=[];ctHor={};cfHor={};subLst=[];sbHor={};ftSync();$('#f').subIni.value='';$('#f').subFim.value='';$('#f').subFuncao.dataset.auto='';$('#subCard').innerHTML='';folgasT=[];abDias=[];heDias=[];teDias=[];anexos=[];renderAnx();syncComp();['dataTrab','dataFolga','dataIni','dataFim'].forEach(n=>$('#f')[n].value='');cModo=null;sel=[];montarListas();setTipo(tipo);syncTemp();syncParcial();syncJornada()});
+$('#limpar').addEventListener('click',()=>{$('#f').reset();ftDias=[];heHor={};teHor={};abHor={};ftHor={};compTrab=[];compFol=[];ctHor={};cfHor={};subLst=[];sbHor={};ftSync();$('#f').subIni.value='';$('#f').subFim.value='';$('#f').subFuncao.dataset.auto='';subAuto.k='';$('#subDifMsg').textContent='';$('#subPericMsg').textContent='';$('#subCard').innerHTML='';folgasT=[];abDias=[];heDias=[];teDias=[];anexos=[];renderAnx();syncComp();['dataTrab','dataFolga','dataIni','dataFim'].forEach(n=>$('#f')[n].value='');cModo=null;sel=[];montarListas();setTipo(tipo);syncTemp();syncParcial();syncJornada()});
 $('#pess').addEventListener('click',e=>{
   const b=e.target.closest('[data-rm]');if(b){sel.splice(+b.dataset.rm,1);renderSel();return}
   const g=e.target.closest('[data-sug]');if(g){const c=sel[+g.dataset.sug];c.folgas=[...new Set([...(c.folgas||[]),...sugFolgas(c.turno,$('#f').dataIni.value)])].sort();renderSel();return}
@@ -1612,15 +1622,15 @@ const det=p=>`${esc(detalhe(p))}${anxHtml(p)}${p.tipo==='troca'&&p.novoHorario?`
 function filtR(){return filtra(pedidos,$('#qR').value,$('#sR').value,$('#tR').value,$('#mR').value,$('#gR').value)}
 function render(){
   if(aplicaTrocas()&&typeof fillDatalist==='function')fillDatalist();
-  const mc=meuCad(),meu=p=>p.criadoPor===(me||'local')||(mc&&p.solicitante?.mat===mc.mat);
+  const mc=meuCad(),meu=p=>p.criadoPor===(me||'local')||(mc&&p.solicitante?.mat===mc.mat),pedido=p=>!!mc&&p.direto&&mc.papel==='Supervisor'&&supsDe(p.mat,p.turnoAtual,p.funcao,p.gestor).some(L=>L.mat===mc.mat);
   const letras=mc?.papel==='Supervisor'?(mc.letras||[]):[],funcs=mc?.papel==='Supervisor'?(mc.funcoes||[]):[],temEq=letras.length||funcs.length;
   const daLetra=p=>!!temEq&&((letras.length&&(letras.includes(p.turnoAtual)||(p.tipo==='troca'&&letras.includes(p.novoTurno))))||(funcs.length&&(funcs.includes(p.funcao)||funcs.includes(BMAP.get(p.mat)?.funcao))));
   const eqTxt=[letras.length?`da letra ${letras.join(', ')}`:'',funcs.length?`das funções ${funcs.map(f=>f.toLowerCase()).join(' e ')}`:''].filter(Boolean).join(' e ');
   $('#vML').hidden=!temEq;$('#vMInfo').hidden=!temEq;$('#vMInfo').textContent=temEq?`Você vê as suas solicitações e as que envolvem colaboradores ${eqTxt}, mesmo que enviadas por outra pessoa.`:'';
   {const o=$('#vM').options;o[0].textContent=letras.length?'Minhas e da minha letra':'Minhas e da minha equipe';o[2].textContent=letras.length?'Só da minha letra':'Só da minha equipe'}
-  const vm=$('#vM').value,mine=pedidos.filter(p=>vm==='minhas'?meu(p):vm==='letra'?daLetra(p)&&!meu(p):meu(p)||daLetra(p));
+  const vm=$('#vM').value,mine=pedidos.filter(p=>vm==='minhas'?meu(p):vm==='letra'?(daLetra(p)||pedido(p))&&!meu(p):meu(p)||daLetra(p)||pedido(p));
   const lm=filtra(mine,$('#qM').value,$('#sM').value,'','','');
-  $('#tbM').innerHTML=lm.map(p=>cardAp(p,meu(p)?`<button class="mini" data-dup="${esc(p.id)}">Repetir</button>${etapa(p)==='gestor'?`<button class="mini no" data-del="${esc(p.id)}">Cancelar</button>`:''}`:`<span class="s" style="font-size:13px">${letras.length?'Da sua letra':'Da sua equipe'} · enviada por outra pessoa</span>`)).join('');
+  $('#tbM').innerHTML=lm.map(p=>cardAp(p,meu(p)?`<button class="mini" data-dup="${esc(p.id)}">Repetir</button>${etapa(p)==='gestor'?`<button class="mini no" data-del="${esc(p.id)}">Cancelar</button>`:''}`:`<span class="s" style="font-size:13px">${p.direto?'Lançada pela Saúde · colaborador da sua equipe':letras.length?'Da sua letra':'Da sua equipe'} · enviada por outra pessoa</span>`)).join('');
   $('#vzM').hidden=lm.length>0;
   renderAprov();renderSaude();renderDisc();try{renderPremio()}catch(e){}try{renderAgenda()}catch(e){}try{renderRhNovas()}catch(e){}
   if(!isRH)return;
@@ -1859,7 +1869,7 @@ async function gerarOPEpdf(p){
 function cardAp(p,botoes){
   return`<article class="ap"><header><div class="who2"><span class="tag">${TIPOS[p.tipo]||''}</span><b>${esc(p.nome)}</b><span class="s">Mat. ${esc(p.mat)} · ${esc(p.funcao)} · ${esc((p.secao||'').replace(/^UN-OP-MINERARIAS-?\s*AMG\s*/,''))} · Gestor ${esc(p.gestor||'não definido')}</span></div><div class="btns">${pill(p)}${temOPE(p)?`<button class="mini" data-ope="${esc(p.id)}">Imprimir OPE (PDF)</button>`:''}${botoes}</div></header>
     ${datasHtml(p)}${ficha(p)}
-    <p class="quem">Solicitado por <b>${esc(p.solicitante?.nome||'—')}</b>${p.solicitante?.papel?' ('+esc(p.solicitante.papel.toLowerCase())+')':''} em ${fmtTs(p.assinadoEm||p.criadoEm)}${p.solicitante?` · assinado <i style="font:600 18px Caveat,cursive">${esc(capName(p.solicitante.nome))}</i>`:''}</p>
+    <p class="quem">Solicitado por <b>${esc(p.solicitante?.nome||'—')}</b>${p.solicitante?.papel?' ('+esc(/^sa[uú]de$/i.test(p.solicitante.papel)?'saúde':p.solicitante.papel.toLowerCase())+')':''} em ${fmtTs(p.assinadoEm||p.criadoEm)}${p.solicitante?` · assinado <i style="font:600 18px Caveat,cursive">${esc(capName(p.solicitante.nome))}</i>`:''}</p>
     ${decTxt(p)}${histHtml(p.mat,p.id)}${linhaTempo(p)}</article>`;
 }
 /* prévia da troca no formulário: como fica a escala com o novo turno */
@@ -1946,7 +1956,7 @@ document.addEventListener('click',async ev=>{
     for(const el of f.elements){if(!el.name||!(el.name in p))continue;if(el.type==='checkbox')el.checked=!!p[el.name];else if(el.type==='radio')el.checked=el.value===p[el.name];else el.value=p[el.name]}
     const c=BMAP.get(p.mat)||{mat:p.mat,nome:p.nome,funcao:p.funcao,secao:p.secao,gestor:p.gestor,turno:p.turnoAtual,horario:p.horarioAtual,jornada:p.jornadaAtual,sit:''};
     if(p.tipo==='comp'&&p.dataTrab){const[y,m]=p.dataTrab.split('-').map(Number);if(anos.includes(y)){cY=y;cM=m}cModo=null}
-    if(p.tipo==='sub'){f.subQuem.value=p.subMat?p.subMat+' — '+p.subNome:'';f.subFuncao.dataset.auto='';if(p.subIni){const[y,m]=p.subIni.split('-').map(Number);if(anos.includes(y)){cY=y;cM=m}}cModo=null}
+    if(p.tipo==='sub'){f.subQuem.value=p.subMat?p.subMat+' — '+p.subNome:'';f.subFuncao.dataset.auto='';subAuto.k='';$('#subDifMsg').textContent='';$('#subPericMsg').textContent='';if(p.subIni){const[y,m]=p.subIni.split('-').map(Number);if(anos.includes(y)){cY=y;cM=m}}cModo=null}
     sel=[{...c}];folgasT=[...(p.folgasAntes||[])];ftDias=[...(p.ftDias||[])];heHor=JSON.parse(JSON.stringify(p.heHor||{}));teHor=JSON.parse(JSON.stringify(p.teHor||{}));abHor=JSON.parse(JSON.stringify(p.abHor||{}));compTrab=[...(p.compTrab||(p.dataTrab?[p.dataTrab]:[]))];compFol=[...(p.compFol||(p.dataFolga?[p.dataFolga]:[]))];ctHor=JSON.parse(JSON.stringify(p.ctHor||{}));cfHor=JSON.parse(JSON.stringify(p.cfHor||{}));subLst=[...(p.subLista||(p.subIni?diasEntre(p.subIni,p.subFim):[]))];sbHor=JSON.parse(JSON.stringify(p.sbHor||{}));ftHor=JSON.parse(JSON.stringify(p.ftHor||{}));abDias=[...(p.abDias||(p.abIni?[p.abIni]:[]))];heDias=[...(p.heDias||[])];teDias=[...(p.teDias||[])];syncTemp();syncParcial();syncJornada();syncComp();renderSel();location.hash='nova';toast('Dados copiados — ajuste as datas e envie')}
 });
 async function copiar(txt,n){try{await navigator.clipboard.writeText(txt);toast(`${n} linhas copiadas — cole no Excel`)}catch(e){toast('O navegador bloqueou a cópia.')}}
@@ -1967,6 +1977,56 @@ $('#csvPl').addEventListener('click',()=>{
 let baseNova=null;
 const normH=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().trim();
 function valCel(c){let v=c?.value;if(v&&typeof v==='object'){if(v instanceof Date)return v;if('result' in v)v=v.result;else if(v.richText)v=v.richText.map(t=>t.text).join('');else if('text' in v)v=v.text;else v=''}return v??''}
+/* salário e periculosidade por função (tabela do RH) e aviso automático na substituição */
+let FUN=null,funEd={};
+const funK=s=>normH(s).replace(/\s+/g,' ');
+async function carregaFun(){try{const s=await db.doc('salarios/tabela').get();FUN=(s.exists&&s.data().f)||{}}catch(e){FUN=FUN||{}}funEd=JSON.parse(JSON.stringify(FUN));renderFun()}
+function funLista(){const s=new Set([...BASE.map(c=>funK(c.funcao)).filter(Boolean),...Object.keys(funEd)]);return[...s].sort((a,b)=>a.localeCompare(b))}
+function renderFun(){const el=$('#funTab');if(!el)return;const L=funLista(),ok=L.filter(k=>funEd[k]&&funEd[k].s>0).length;
+  $('#funInfo').textContent=`${ok} de ${L.length} funções com salário preenchido.`+(FUN&&FUN._em?'':'');
+  el.innerHTML=`<table class="tb" style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr><th style="text-align:left;padding:6px">Função</th><th style="text-align:left;padding:6px;width:150px">Salário base (R$)</th><th style="text-align:left;padding:6px;width:150px">Periculosidade</th></tr></thead><tbody>${L.map(k=>{const v=funEd[k]||{};return`<tr style="border-top:1px solid var(--line)"><td style="padding:6px">${esc(k)}</td><td style="padding:6px"><input type="number" min="0" step="0.01" data-fs="${esc(k)}" value="${v.s>0?v.s:''}" style="width:130px" aria-label="Salário de ${esc(k)}"></td><td style="padding:6px"><select data-fp="${esc(k)}" aria-label="Periculosidade de ${esc(k)}"><option value="">—</option><option value="1"${v.p===true?' selected':''}>Tem</option><option value="0"${v.p===false?' selected':''}>Não tem</option></select></td></tr>`}).join('')}</tbody></table>`}
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset?.fs!==undefined){const k=t.dataset.fs;funEd[k]={...(funEd[k]||{}),s:Number(t.value)||0}}});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.fp!==undefined){const k=t.dataset.fp;const v={...(funEd[k]||{})};if(t.value==='')delete v.p;else v.p=t.value==='1';funEd[k]=v}});
+$('#funSalvar').addEventListener('click',async()=>{$('#funErr').textContent='';const f={};Object.entries(funEd).forEach(([k,v])=>{if(v&&(v.s>0||typeof v.p==='boolean'))f[k]={...(v.s>0?{s:v.s}:{}),...(typeof v.p==='boolean'?{p:v.p}:{})}});
+  try{await db.doc('salarios/tabela').set({f,em:Date.now(),por:sess?.nome||''});FUN=f;toast('Tabela de funções salva.');renderFun()}catch(e){$('#funErr').textContent='Não foi possível salvar. Só o RH pode alterar esta tabela.'}});
+$('#funModelo').addEventListener('click',async()=>{try{const XL=await carregaXL(),wb=new XL.Workbook(),ws=wb.addWorksheet('Funções');
+    ws.addRow(['FUNÇÃO','SALÁRIO BASE (R$)','PERICULOSIDADE']);ws.getRow(1).eachCell(c=>{c.font={bold:true,color:{argb:'FFFFFFFF'}};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F3A68'}}});
+    [46,20,18].forEach((w,i)=>ws.getColumn(i+1).width=w);
+    funLista().forEach((k,i)=>{const v=funEd[k]||{};ws.addRow([k,v.s>0?v.s:null,v.p===true?'Tem':v.p===false?'Não tem':null]);ws.getCell(i+2,2).numFmt='#,##0.00';ws.getCell(i+2,3).dataValidation={type:'list',allowBlank:true,formulae:['"Tem,Não tem"']}});
+    ws.views=[{state:'frozen',ySplit:1}];
+    await downloads.save({filename:'Salario e periculosidade por funcao.xlsx',data:await wb.xlsx.writeBuffer()})}
+  catch(e){toast(e?.code==='declined'?'Download cancelado.':'Não foi possível gerar a planilha.')}});
+$('#funFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#funErr').textContent='';
+  try{const XL=await carregaXL(),wb=new XL.Workbook();await wb.xlsx.load(await f.arrayBuffer());let n=0;
+    for(const ws of wb.worksheets){let hr=0,ix=null;for(let r=1;r<=Math.min(10,ws.rowCount);r++){const cab=[];ws.getRow(r).eachCell({includeEmpty:true},(c,k)=>cab[k]=normH(valCel(c)));
+        const a=cab.findIndex(x=>x&&(x.startsWith('FUNCAO')||x.startsWith('CARGO'))),b=cab.findIndex(x=>x&&x.startsWith('SALARIO')),c=cab.findIndex(x=>x&&x.startsWith('PERICUL'));if(a>0&&(b>0||c>0)){hr=r;ix=[a,b,c];break}}
+      if(!ix)continue;
+      for(let r=hr+1;r<=ws.rowCount;r++){const row=ws.getRow(r),k=funK(valCel(row.getCell(ix[0])));if(!k)continue;const v={...(funEd[k]||{})};
+        if(ix[1]>0){const s=valCel(row.getCell(ix[1]));const num=typeof s==='number'?s:Number(String(s).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));if(num>0)v.s=Math.round(num*100)/100}
+        if(ix[2]>0){const p=normH(valCel(row.getCell(ix[2])));if(/^(TEM|SIM|S)$/.test(p))v.p=true;else if(/^(NAO TEM|NAO|N)$/.test(p))v.p=false}
+        funEd[k]=v;n++}
+      break}
+    if(!n)throw 0;renderFun();toast(`${n} funções lidas. Confira e clique em Salvar tabela.`)}
+  catch(x){$('#funErr').textContent='Não encontrei as colunas FUNÇÃO e SALÁRIO/PERICULOSIDADE. Use a planilha baixada aqui.'}});
+async function funComp(de,para){de=funK(de);para=funK(para);
+  if(window.STANDALONE&&window.APPGATE?.rpc){const r=await window.APPGATE.rpc('compara_funcoes',{de,para});if(r.error)throw r.error;return r.data}
+  if(!FUN){try{const s=await db.doc('salarios/tabela').get();FUN=(s.exists&&s.data().f)||{}}catch(e){FUN={}}}
+  const a=FUN[de],b=FUN[para];return{conhecido:!!(a?.s>0&&b?.s>0),dif:!!(a?.s>0&&b?.s>0&&b.s>a.s),pericDe:typeof a?.p==='boolean'?a.p:null,pericPara:typeof b?.p==='boolean'?b.p:null}}
+let subAutoN=0;
+async function subAuto(){const f=$('#f');if(!f?.subFuncao||tipo!=='sub')return;const dm=$('#subDifMsg'),pm=$('#subPericMsg');
+  const quem=sel[0],para=sp(f.subFuncao.value);if(!quem||!para){dm.textContent='';pm.textContent='';subAuto.k='';return}
+  const de=quem.funcao||'',kk=funK(de)+'|'+funK(para);if(kk===subAuto.k)return;subAuto.k=kk;const n=++subAutoN,nome=capName(String(quem.nome||'').split(' ')[0]),varios=sel.length>1?` (conferido pela função de ${nome}; com mais de um substituto, confira cada um)`:'';
+  const marca=(nm,v)=>{const r=f.querySelector(`input[name="${nm}"][value="${v}"]`);if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}))}};
+  let r;try{r=await funComp(de,para)}catch(e){if(n===subAutoN){dm.textContent='';pm.textContent='';subAuto.k=''}return}if(n!==subAutoN)return;
+  if(funK(de)===funK(para)){marca('subDif','Não');dm.textContent=`Marcado automaticamente: Não. ${nome} já é ${para.toLowerCase()}.`}
+  else if(r?.conhecido){marca('subDif',r.dif?'Sim':'Não');dm.textContent=r.dif?`Marcado automaticamente: Sim. A função que vai assumir (${para.toLowerCase()}) tem salário maior que a função atual de ${nome} (${de.toLowerCase()})${varios}.`:`Marcado automaticamente: Não. A função que vai assumir (${para.toLowerCase()}) não tem salário maior que a função atual de ${nome} (${de.toLowerCase()})${varios}.`}
+  else{f.querySelectorAll('input[name=subDif]').forEach(x=>x.checked=false);dm.textContent='O RH ainda não informou o salário de uma dessas funções. Marque Sim ou Não.'}
+  if(r&&r.pericPara!==null&&(r.pericDe!==null||r.pericPara===false)){
+    if(r.pericPara===false){marca('subPeric','Não');pm.textContent=`Marcado automaticamente: Não. A função que vai assumir não tem periculosidade.`}
+    else if(r.pericDe){marca('subPeric','Já recebe');pm.textContent=`Marcado automaticamente: Já recebe. A função atual de ${nome} já tem periculosidade.`}
+    else{marca('subPeric','Sim');pm.textContent=`Marcado automaticamente: Sim, passa a receber. A função que vai assumir tem periculosidade e a função atual de ${nome} não tem${varios}.`}}
+  else{f.querySelectorAll('input[name=subPeric]').forEach(x=>x.checked=false);pm.textContent='O RH ainda não informou a periculosidade de uma dessas funções. Marque a opção.'}}
+['input','change'].forEach(ev=>$('#subFuncao').addEventListener(ev,()=>{clearTimeout(subAuto.t);subAuto.t=setTimeout(subAuto,350)}));
 function limpaBase(){baseNova=null;$('#basePrev').innerHTML='';$('#baseSalvar').hidden=true;$('#baseCanc').hidden=true}
 $('#baseCanc').addEventListener('click',limpaBase);
 $('#baseFile').addEventListener('change',async e=>{
@@ -2625,13 +2685,20 @@ function renderRhNovas(){const box=$('#rhNovas');if(!box)return;const L=rhNovasL
 document.addEventListener('click',e=>{if(e.target.id==='rhVisto'){ls.set(vistoK(),String(Date.now()));rhNovasUlt=0;renderRhNovas();toast('Marcadas como vistas')}
   if(e.target.id==='rhNotPerm'){try{Notification.requestPermission().then(()=>renderRhNovas())}catch(x){toast('Este navegador não permite avisos aqui.')}}});
 /* quem solicita: depois de enviar, botão para avisar o RH no WhatsApp com um clique */
+function avisoSupHtml(env){const por=new Map();
+  env.filter(q=>!q.subId).forEach(q=>supsDe(q.mat,q.turnoAtual,q.funcao,q.gestor).forEach(L=>{const k=L.mat;if(!por.has(k))por.set(k,{L,q:[]});por.get(k).q.push(q)}));
+  if(!por.size)return'';const quem=nomeBonito(sess?.nome||env[0].solicitante?.nome||'');
+  const msg=(L,qs)=>`Olá, ${primN(L.nome)}! Só para seu conhecimento: a Saúde (${quem}) lançou no app Solicitações de ponto:\n\n${qs.map(q=>`• ${TIPOS[q.tipo]||''}: ${nomeBonito(q.nome)} (mat. ${q.mat}) – ${detalhe(q)}`.slice(0,300)).join('\n')}\n\nJá foi enviado direto para o RH. Você não precisa fazer nada; fica visível em Minhas solicitações.`;
+  return`<div class="pc" style="display:block;margin:12px 0"><b>Avisar o supervisor do colaborador:</b> <span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px">${[...por.values()].map(({L,q})=>celNorm(L.cel)?`<a class="btn" style="background:#1f7a4d;text-decoration:none;min-height:36px;padding:6px 12px" href="${esc(waLink(L.cel,msg(L,q)))}" target="_blank" rel="noopener">Avisar ${esc(primN(L.nome))}</a>`:`<span class="s">${esc(primN(L.nome))} não tem celular cadastrado (vê em Minhas solicitações)</span>`).join('')}</span></div>`}
 function avisoRHHtml(env){const box=$('#avisoRH');if(!box)return;if(!env.length||perfil()==='RH'){box.hidden=true;return}
   const rh=Object.values(LOGINS).filter(L=>L.papel==='RH'&&celNorm(L.cel));const uniq=[...new Map(rh.map(L=>[celNorm(L.cel),L])).values()];
-  if(!uniq.length){box.hidden=true;return}
+  const supH=perfil()==='Saude'?avisoSupHtml(env):'';
+  if(!uniq.length&&!supH){box.hidden=true;return}
   const linhas=env.filter(q=>!q.subId).map(q=>`• ${TIPOS[q.tipo]||''}: ${nomeBonito(q.nome)} (mat. ${q.mat}) – ${detalhe(q)}`.slice(0,300));
   const quem=sess?.nome||env[0].solicitante?.nome||'';
   const msg=L=>`Olá, ${primN(L.nome)}! ${nomeBonito(quem)} enviou ${linhas.length>1?linhas.length+' novas solicitações':'uma nova solicitação'} no app Solicitações de ponto:\n\n${linhas.join('\n')}\n\n${env[0].direto||env[0].autoGestor?'Já está aguardando o RH.':'Agora segue para aprovação do gestor e depois do RH.'}`;
   box.hidden=false;box.innerHTML=`<div class="pc" style="display:block;margin:12px 0;background:light-dark(#eaf6ef,#13251a);border-color:#1f7a4d"><b>Solicitação enviada.</b> Quer avisar o RH no WhatsApp? <span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-left:6px">${uniq.map(L=>`<a class="btn" style="background:#1f7a4d;text-decoration:none;min-height:36px;padding:6px 12px" href="${esc(waLink(L.cel,msg(L)))}" target="_blank" rel="noopener">Avisar ${esc(primN(L.nome))}</a>`).join('')}<button type="button" class="mini" id="avisoRHx">Fechar</button></span></div>`;
+  if(supH)box.insertAdjacentHTML('beforeend',supH);if(!uniq.length)box.querySelector('.pc')?.remove();
   box.scrollIntoView({behavior:'smooth',block:'center'})}
 document.addEventListener('click',e=>{if(e.target.id==='avisoRHx')$('#avisoRH').hidden=true});
 
