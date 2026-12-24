@@ -1,0 +1,13 @@
+{
+  "name": "Solicitações de ponto · SEMEP",
+  "short_name": "Ponto SEMEP",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#eef1f6",
+  "theme_color": "#1f3a68",
+  "lang": "pt-BR",
+  "icons": [
+    {"src": "icone-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
